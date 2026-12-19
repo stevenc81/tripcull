@@ -73,7 +73,7 @@ Move to Trash moves files to the real Trash.
 
 ## Report a bug
 
-Open an issue on GitHub, and include:
+[Open an issue](https://github.com/stevenc81/tripcull/issues) on GitHub, and include:
 
 - Your macOS version, and whether your Mac has Apple silicon or an Intel chip.
 - The steps that show the bug, what you expected, and what happened.

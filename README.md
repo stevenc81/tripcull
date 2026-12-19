@@ -27,7 +27,13 @@ The screenshot shows the AI-generated sample photos in [docs/sample-photos](docs
 
 ## Install
 
-1. Clone this repository.
+1. Clone this repository in Terminal, then go to its folder:
+
+   ```sh
+   git clone https://github.com/stevenc81/tripcull.git
+   cd tripcull
+   ```
+
 2. Run `scripts/make-app.sh` in Terminal, in the repository folder. The script builds `.build/tripcull.app`.
 3. Copy the app to the Applications folder: `cp -R .build/tripcull.app /Applications/`.
 4. Open tripcull from the Applications folder.
