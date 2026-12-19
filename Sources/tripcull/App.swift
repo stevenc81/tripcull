@@ -185,11 +185,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.selection = i
         shot("group-\(i + 1)")
     }
-    if !model.groups.isEmpty {  // without a group, these names would hold another screen
+    if !model.groups.isEmpty {  // without a group, this name would hold another screen (CLI-9)
         model.selection = 0
-        model.hint = "Each group keeps at least one photo. Mark another photo Keep first."
-        shot("group-1-hint")
-        model.hint = nil
         model.notice = "Gemini is not available (agy was not found), so local scores chose what to keep."
         shot("group-1-notice")
     }

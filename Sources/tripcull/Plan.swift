@@ -13,10 +13,10 @@ struct Settings {
 /// One review screen: a duplicate group, or one photo with a quality problem.
 struct ReviewGroup {
     var photos: [Metrics]
-    var suggestKeep: [Bool]  // the judge's suggestion per photo, shown as a hint
+    var suggestKeep: [Bool]  // the judge's suggestion per photo, shown under the photo (REV-13)
     var keep: [Bool]  // the reviewer's choice: every photo starts as Keep, and only the reviewer deletes
     var reasons: [String]  // shown under each photo
-    var duplicates: Bool  // a duplicate group must keep at least one photo
+    var duplicates: Bool  // false for a single-photo group (GRP-6)
     var judge: String  // "gemini" or "local"
 
     init(photos: [Metrics], suggestKeep: [Bool], reasons: [String], duplicates: Bool, judge: String) {

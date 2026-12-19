@@ -73,11 +73,11 @@ Under each photo, tripcull shows:
 
 Every photo starts as Keep, whatever the suggestion. Click a photo to switch it between Keep and Delete. Return does the same for the highlighted photo. A photo marked Delete looks faded and has a trash badge.
 
-A duplicate group keeps at least one photo. If you try to mark its last Keep photo Delete, tripcull beeps and shows a hint.
+You can mark every photo of a duplicate group Delete. The alert in [Move photos to the Trash](#move-photos-to-the-trash) then tells you so.
 
 ![A single-photo group with a blurry photo](images/flagged.png)
 
-In a single-photo group, the suggestion is always Delete. The reason names the problem: blurry, too dark or blown out. You can mark this photo Delete.
+In a single-photo group, the suggestion is always Delete. The reason names the problem: blurry, too dark or blown out.
 
 ### Keys
 
@@ -105,7 +105,9 @@ tripcull keeps your marks only while the folder is open. If you open another fol
 1. Click Move N to Trash in the toolbar. N is the number of photos marked Delete.
 2. Click Move to Trash in the alert. Cancel moves nothing.
 
-tripcull moves the photos one at a time. Right before each move, it checks again that the folder and the photo did not change. For a duplicate group, it also checks that a Keep photo of the group is still there and unchanged. tripcull skips each photo that fails a check. If the folder changed, tripcull stops and moves nothing more. The last screen shows how many photos moved, and lists each skipped photo with the reason. The checks are under [Trash and safety checks](spec.md#trash-and-safety-checks-trs-1-to-trs-6).
+If you marked every photo of a duplicate group Delete, the alert counts these groups: "This moves every photo of 2 groups."
+
+tripcull moves the photos one at a time. Right before each move, it checks again that the folder and the photo did not change. For a duplicate group with a photo marked Keep, it also checks that a Keep photo of the group is still there and unchanged. tripcull skips each photo that fails a check. If the folder changed, tripcull stops and moves nothing more. The last screen shows how many photos moved, and lists each skipped photo with the reason. The checks are under [Trash and safety checks](spec.md#trash-and-safety-checks-trs-1-to-trs-6).
 
 ### Get a photo back
 

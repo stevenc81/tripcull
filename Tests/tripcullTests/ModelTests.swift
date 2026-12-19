@@ -2,15 +2,12 @@ import Foundation
 import Testing
 @testable import tripcull
 
-/// A model in review with the given groups, and a counter in place of the system beep.
-/// Its folder is not on the disk: these tests read no file.
-final class Review {
+/// A model in review with the given groups. Its folder is not on the disk: these tests read no file.
+struct Review {
     static let folder = URL(fileURLWithPath: "/tripcull-tests-no-folder")
     let model = AppModel(Options())
-    var beeps = 0
 
     init(_ groups: [ReviewGroup]) {
-        model.beep = { [unowned self] in beeps += 1 }
         model.folder = Review.folder
         model.groups = groups
         model.phase = .review
@@ -23,26 +20,16 @@ func group(_ files: [String], duplicates: Bool = true) -> ReviewGroup {
         duplicates: duplicates, judge: "local")
 }
 
-@Test("REV-17 the last Keep photo of a duplicate group stays Keep: beep and hint; the next switch hides the hint")
-func toggleLastKeeper() {
-    let r = Review([group(["a", "b"])])
-    r.model.toggle(0)
-    #expect(r.model.groups[0].keep == [false, true])
-    r.model.toggle(1)
-    #expect(r.model.groups[0].keep == [false, true])
-    #expect(r.beeps == 1)
-    #expect(r.model.hint == "Each group keeps at least one photo. Mark another photo Keep first.")
-    r.model.toggle(0)
-    #expect(r.model.groups[0].keep == [true, true])
-    #expect(r.model.hint == nil)
-}
-
-@Test("REV-17 the photo of a single-photo group can be marked Delete")
-func toggleSingle() {
-    let r = Review([group(["a"], duplicates: false)])
-    r.model.toggle(0)
-    #expect(r.model.groups[0].keep == [false])
-    #expect(r.beeps == 0 && r.model.hint == nil)
+@Test("REV-17 toggle and click mark every photo of a duplicate group Delete, and the photo of a single-photo group", arguments: ["toggle", "click"])
+func markEveryPhotoDelete(_ action: String) {
+    let r = Review([group(["a", "b"]), group(["c"], duplicates: false)])
+    let mark = action == "toggle" ? r.model.toggle : r.model.click
+    mark(0)
+    mark(1)  // the last Keep photo
+    #expect(r.model.groups[0].keep == [false, false])
+    r.model.go(1)
+    mark(0)
+    #expect(r.model.groups[1].keep == [false])
 }
 
 @Test("REV-18 the group and the highlight stop at the first and the last")
@@ -71,18 +58,6 @@ func doubleClickUndoes() {
     r.model.click(0)  // the first click of a double-click: Keep
     r.model.doubleClick(0)
     #expect(r.model.groups[0].keep == [false, true])
-    #expect(r.beeps == 0)
-}
-
-@Test("REV-16 a double-click on the last Keep photo beeps once, leaves no hint and keeps the mark")
-func doubleClickLastKeeper() {
-    let r = Review([group(["a", "b"])])
-    r.model.toggle(1)
-    r.model.click(0)  // refused: the last Keep photo
-    #expect(r.beeps == 1 && r.model.hint != nil)
-    r.model.doubleClick(0)
-    #expect(r.model.groups[0].keep == [true, false])
-    #expect(r.beeps == 1 && r.model.hint == nil)
 }
 
 @Test("REV-16 a double-click without a first click never switches a mark")
@@ -91,6 +66,7 @@ func doubleClickAlone() {
     r.model.doubleClick(0)
     #expect(r.model.groups[0].keep == [true, true])
     r.model.click(1)  // a click on another photo does not count either
+    #expect(r.model.photo == 1)  // but it moves the highlight
     r.model.doubleClick(0)
     #expect(r.model.groups[0].keep == [true, false])
 }
@@ -104,20 +80,8 @@ func doubleClickOtherGroup() {
     #expect(r.model.groups.map(\.keep) == [[false, true], [true, true]])
 }
 
-@Test("REV-16 a refused first click forgets the click before it, so the double-click beeps once")
-func doubleClickRefusedAfterClick() {
-    let r = Review([group(["a", "b"])])
-    r.model.click(0)  // a: Delete
-    r.model.toggle(0)  // a: Keep again, as with the Return key
-    r.model.toggle(1)  // b: Delete, so a is the last Keep photo
-    r.model.click(0)  // refused
-    r.model.doubleClick(0)
-    #expect(r.model.groups[0].keep == [true, false])
-    #expect(r.beeps == 1 && r.model.hint == nil)
-}
-
 @MainActor
-@Test("REV-6 REV-8 REV-16 Open and Stop each clear the groups, the notice, the hint, Quick Look, the Trash alert and the last click", arguments: ["open", "stop"])
+@Test("REV-6 REV-8 REV-16 Open and Stop each clear the groups, the notice, Quick Look, the Trash alert and the last click", arguments: ["open", "stop"])
 func openAndStopClear(_ action: String) throws {
     let dir = try tempFolder()
     defer { try? fm.removeItem(at: dir) }
@@ -127,7 +91,6 @@ func openAndStopClear(_ action: String) throws {
     model.groups = [group(["a", "b"])]
     model.phase = .review
     model.click(0)  // a click that no later double-click may use
-    model.hint = "hint"
     model.notice = "notice"
     model.preview = dir
     model.confirming = true
@@ -139,7 +102,7 @@ func openAndStopClear(_ action: String) throws {
         model.stop()
         #expect(model.phase == .welcome && model.folder == nil)
     }
-    #expect(model.groups.isEmpty && model.hint == nil && model.notice == nil && model.preview == nil)
+    #expect(model.groups.isEmpty && model.notice == nil && model.preview == nil)
     #expect(!model.confirming && model.result == nil)
     model.groups = [group(["a", "b"])]
     model.doubleClick(0)
@@ -207,6 +170,19 @@ func insideFolderPaths() throws {
     for path in bad { #expect(!insideFolder(path, dir), "\(path)") }
     try fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: dir.appendingPathComponent("locked").path)
     #expect(!insideFolder("locked/d.jpg", dir))  // a part that cannot be read
+}
+
+@Test("TRS-1 the alert text counts the duplicate groups with every photo marked Delete, and no single-photo group")
+func trashTextCountsGroups() {
+    let r = Review([group(["a", "b"]), group(["c", "d"]), group(["e"], duplicates: false)])
+    let putBack = "You can put them back from the Trash in Finder."
+    r.model.groups[0].keep = [false, true]
+    r.model.groups[2].keep = [false]  // every photo of a single-photo group
+    #expect(r.model.trashText == putBack)
+    r.model.groups[0].keep = [false, false]
+    #expect(r.model.trashText == "This moves every photo of 1 group.\n" + putBack)
+    r.model.groups[1].keep = [false, false]
+    #expect(r.model.trashText == "This moves every photo of 2 groups.\n" + putBack)
 }
 
 // MARK: - Trash, with a fake mover
@@ -320,6 +296,26 @@ func trashKeeperGone() throws {
     let r = try c.run()
     #expect(c.moved == ["d1.jpg"])
     #expect(r.skipped == ["d2.jpg: the photo to keep from its group is gone or changed"])
+}
+
+@Test("TRS-4 a group with every photo marked Delete moves all its photos, while a group whose Keep photo is gone moves none")
+func trashEveryPhotoOfGroup() throws {
+    let c = try TrashCase([["d1.jpg", "d2.jpg"], ["k1.jpg", "d3.jpg"]])
+    try fm.removeItem(at: c.dir.appendingPathComponent("k1.jpg"))
+    let r = try c.run()
+    #expect(c.moved == ["d1.jpg", "d2.jpg"] && r.moved == 2)
+    #expect(r.skipped == ["d3.jpg: the photo to keep from its group is gone or changed"])
+    #expect(r.stopped == nil && c.exists("d3.jpg"))
+}
+
+@Test("TRS-4 TRS-5 in a group with every photo marked Delete, a changed photo is skipped, and the others still move")
+func trashEveryPhotoButChanged() throws {
+    let c = try TrashCase([["d1.jpg", "d2.jpg", "d3.jpg"]])
+    #expect(writeTestJPEG(32, 32, to: c.dir.appendingPathComponent("d2.jpg")))  // another photo at the same path
+    let r = try c.run()
+    #expect(c.moved == ["d1.jpg", "d3.jpg"] && r.moved == 2)
+    #expect(r.skipped == ["d2.jpg: changed or moved after tripcull checked it"])
+    #expect(c.exists("d2.jpg"))
 }
 
 @Test("TRS-4 TRS-5 a file that is no longer a photo is skipped, and does not count as the Keep photo of its group")

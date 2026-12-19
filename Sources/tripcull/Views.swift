@@ -103,7 +103,7 @@ struct ReviewSplitView: View {
             Button("Move to Trash") { model.trash() }.keyboardShortcut(.defaultAction)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("You can put them back from the Trash in Finder.")
+            Text(model.trashText)
         }
     }
 
@@ -121,8 +121,8 @@ struct ReviewSplitView: View {
                 }
             }
             .frame(maxHeight: .infinity)
-            if let text = model.hint ?? model.notice {
-                Label(text, systemImage: model.hint == nil ? "exclamationmark.triangle" : "info.circle").foregroundStyle(.secondary)
+            if let notice = model.notice {
+                Label(notice, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
             }
         }
         .padding()

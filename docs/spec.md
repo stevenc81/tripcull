@@ -40,7 +40,6 @@ What tripcull never does:
 | thumbnails folder | The temp folder with one thumbnail per photo (PRV-5). |
 | highlight | The marker on one photo of the current group. Return and Space act on the highlighted photo. |
 | notice | The message about Gemini, unreadable photos or unreadable items (ERR-3). |
-| hint | The message under the photos about the last Keep photo (REV-17). |
 
 ## Requirements
 
@@ -64,9 +63,9 @@ Each requirement is one testable statement, followed by the file and function th
   Code: `App.swift` `parseOptions()`, `Main.options`.
 - **CLI-8** With `--test-render DIR`, tripcull shows no window and no Dock icon, and never moves a photo to the Trash. It draws each screen in Light and Dark Mode in a 1300×820-point window. It saves the images as `DIR/<screen>-light.png` and `DIR/<screen>-dark.png`, then exits with status 0. The usage text does not list this option.\
   Code: `App.swift` `Main.main()`, `renderScreens()`.
-- **CLI-9** Without a folder, `--test-render` draws the screens `welcome` and `progress`. With a folder, tripcull also scans the folder with the given options, Gemini included unless `--judge local` is given. Then it draws `group-1` to `group-<N>`, `group-1-hint` and `group-1-notice`, but only if the folder has a group. It always draws `empty`, `no-photos` and `result`.\
+- **CLI-9** Without a folder, `--test-render` draws the screens `welcome` and `progress`. With a folder, tripcull also scans the folder with the given options, Gemini included unless `--judge local` is given. Then it draws `group-1` to `group-<N>` and `group-1-notice`, but only if the folder has a group. It always draws `empty`, `no-photos` and `result`.\
   Code: `App.swift` `renderScreens()`.
-- **CLI-10** In `--test-render`, the screens `progress`, `group-1-hint`, `group-1-notice` and `result` show sample texts and counts, not the data of the folder.\
+- **CLI-10** In `--test-render`, the screens `progress`, `group-1-notice` and `result` show sample texts and counts, not the data of the folder.\
   Code: `App.swift` `renderScreens()`.
 
 ### File selection (SEL-1 to SEL-7)
@@ -217,7 +216,7 @@ Each requirement is one testable statement, followed by the file and function th
   Code: `Model.swift` `AppModel.chooseFolder()`, `open()`; `Views.swift` `RootView`; `App.swift` `AppDelegate.application(_:open:)`.
 - **REV-5** While a scan runs, tripcull disables "Open Folder…" and refuses drops on the window. It ignores every item from the Dock icon or "Open With", also an item that is not a folder: it shows no error for it.\
   Code: `Model.swift` `AppModel.open()`; `App.swift` `TripcullApp`; `Views.swift` `RootView`.
-- **REV-6** During review, tripcull opens a new folder without asking. It drops the groups, the marks, the notice, the hint, the Quick Look panel and the Trash alert of the last folder.\
+- **REV-6** During review, tripcull opens a new folder without asking. It drops the groups, the marks, the notice, the Quick Look panel and the Trash alert of the last folder.\
   Code: `Model.swift` `AppModel.open()`, `reset()`.
 - **REV-7** On the working screen, tripcull shows a progress bar, a status line and a "Stop" button. Esc presses the button. The status line reads "Looking for photos…", then "Checking <N> photos…" ("1 photo" for one; N is the count of selected files), then the JDG-17 status.\
   Code: `Views.swift` `RootView.content`; `Model.swift` `AppModel.open()`, `work()`.
@@ -237,9 +236,9 @@ Each requirement is one testable statement, followed by the file and function th
   Code: `Views.swift` `RootView.subtitle`.
 - **REV-15** When the scan ends, tripcull opens the first group. When a group opens, the highlight goes to the first photo with the suggestion Delete, or to the first photo if there is none.\
   Code: `Model.swift` `AppModel.open()`, `selection`; `Plan.swift` `ReviewGroup.firstSuggestion`.
-- **REV-16** When the user clicks a photo once, tripcull switches its mark between Keep and Delete (REV-17), and moves the highlight to it. A double-click opens Quick Look and leaves the mark as it was. For this, tripcull switches the mark back only if the first click of the double-click switched it. tripcull forgets a click when the next click is refused, when another group opens, and at Open and Stop. So a double-click on the last Keep photo beeps once and leaves no hint. A double-click never switches a mark by itself. Not checked: the event order of a real double-click.\
+- **REV-16** When the user clicks a photo once, tripcull switches its mark between Keep and Delete, and moves the highlight to it. A double-click opens Quick Look and leaves the mark as it was. For this, tripcull switches the mark back only if the first click of the double-click switched it. tripcull forgets a click when another group opens, and at Open and Stop. A double-click never switches a mark by itself. Not checked: the event order of a real double-click.\
   Code: `Model.swift` `AppModel.click()`, `doubleClick()`; `Views.swift` `PhotoCell`.
-- **REV-17** tripcull does not switch the last Keep photo of a duplicate group to Delete. Instead, it beeps and shows the hint "Each group keeps at least one photo. Mark another photo Keep first." A single-photo group has no such rule: the user can mark its photo Delete. The next switch or a change of group hides the hint.\
+- **REV-17** tripcull switches the last Keep photo of a duplicate group to Delete like any other photo. So the user can mark every photo of a group Delete. For such a duplicate group, TRS-1 adds a line to the alert, and the TRS-4 check does not apply.\
   Code: `Model.swift` `AppModel.toggle()`.
 - **REV-18** On the review screen with groups, tripcull handles these keys in the whole window:
   - ↑ and ↓ open the previous and the next group. They stop at the first and the last group.
@@ -265,13 +264,13 @@ Each requirement is one testable statement, followed by the file and function th
 
 ### Trash and safety checks (TRS-1 to TRS-6)
 
-- **TRS-1** When the user clicks "Move <M> to Trash" or presses ⌘⌫, tripcull shows the alert "Move <M> photos to the Trash?" ("1 photo" for one). Its text is "You can put them back from the Trash in Finder." Its buttons are "Move to Trash", which Return presses, and "Cancel", which Esc presses. Only "Move to Trash" moves files.\
-  Code: `Views.swift` `ReviewSplitView`; `App.swift` `TripcullApp.commands`.
+- **TRS-1** When the user clicks "Move <M> to Trash" or presses ⌘⌫, tripcull shows the alert "Move <M> photos to the Trash?" ("1 photo" for one). Its text is "You can put them back from the Trash in Finder." When G > 0 duplicate groups have every photo marked Delete, one line comes before it: "This moves every photo of <G> groups." ("1 group" for one). Single-photo groups do not count in G. The buttons are "Move to Trash", which Return presses, and "Cancel", which Esc presses. Only "Move to Trash" moves files.\
+  Code: `Views.swift` `ReviewSplitView`; `Model.swift` `AppModel.trashText`; `App.swift` `TripcullApp.commands`.
 - **TRS-2** tripcull moves only photos marked Delete, one at a time, with `FileManager.trashItem`. It never deletes a photo outright. Before each move, it runs the checks of TRS-3, TRS-4 and TRS-5 again, because the folder and the files can change while the moves run. Not checked: that Finder's Put Back restores the photos.\
   Code: `Model.swift` `AppModel.trash()`; `Plan.swift` `ReviewGroup.marked`.
 - **TRS-3** Before each move, tripcull checks the folder path. It must still be a folder, not a symbolic link, with the same device and inode as at open. If the check fails, tripcull moves nothing more. It adds the line "tripcull stopped: the folder <name> changed after tripcull checked it." It skips each marked photo that it did not move yet with "<path>: the folder changed".\
   Code: `Model.swift` `AppModel.trash()`, `sameFolder()`.
-- **TRS-4** Before each move in a duplicate group, tripcull checks that at least one Keep photo of the group passes the TRS-5 check. If none passes, tripcull skips the photo with "<path>: the photo to keep from its group is gone or changed". The moves in the other groups go on.\
+- **TRS-4** Before each move in a duplicate group that has a photo marked Keep, tripcull checks that at least one Keep photo of the group passes the TRS-5 check. If none passes, tripcull skips the photo with "<path>: the photo to keep from its group is gone or changed". The moves in the other groups go on. So this check never skips a photo of a duplicate group in which the user marked every photo Delete (REV-17).\
   Code: `Model.swift` `AppModel.trash()`.
 - **TRS-5** tripcull moves a photo only if all these hold. Else, it skips the photo with "<path>: changed or moved after tripcull checked it".
   - Its relative path does not start with `/`, and has no empty, `.` or `..` part.
@@ -317,7 +316,7 @@ Each requirement is one testable statement, followed by the file and function th
   2. "<N> photos could not be read and were left alone." ("1 photo … was" for one).
   3. "<N> items could not be read." ("1 item" for one), for the items of SEL-7.
 
-  tripcull shows the notice with a warning symbol under the photos of every group. While the hint (REV-17) shows, the hint takes the place of the notice. On the screens of REV-9 and REV-10, the notice is part of the text.\
+  tripcull shows the notice with a warning symbol under the photos of every group. On the screens of REV-9 and REV-10, the notice is part of the text.\
   Code: `Model.swift` `AppModel.work()`; `Views.swift` `ReviewSplitView.detail()`, `RootView.content`.
 - **ERR-4** If tripcull cannot list the folder (SEL-7), it returns to the welcome screen. It shows the alert "Can’t Open This" with the text "tripcull can’t read the folder “<name>”. Check that you have permission to open it."\
   Code: `Model.swift` `AppModel.open()`, `work()`; `Views.swift` `RootView`.
@@ -443,8 +442,8 @@ How to check:
 | REV-13 | Unit test, render, manual | `AppModel.load()`; `group-<n>`. The spinner, "Can’t show this photo" and a photo that loads late: manual. |
 | REV-14 | Render | `group-<n>` |
 | REV-15 | Unit test, render | `ReviewGroup.firstSuggestion`; `group-<n>` |
-| REV-16 | Unit test, manual | `click()` and `doubleClick()`, also in another group, after a refused click, and after Open and Stop. A real double-click: manual. |
-| REV-17 | Unit test, render | `toggle()`; `group-1-hint` |
+| REV-16 | Unit test, manual | `click()` and `doubleClick()`, also in another group, and after Open and Stop. A real double-click: manual. |
+| REV-17 | Unit test | `toggle()` and `click()` mark every photo of a duplicate group Delete, and the photo of a single-photo group. |
 | REV-18 | Unit test, manual | `go()` and `pick()`. The key presses: manual. |
 | REV-19 | Manual | |
 | REV-20 | Manual | |
@@ -453,10 +452,10 @@ How to check:
 | REV-23 | Manual | |
 | REV-24 | Manual | Use VoiceOver. |
 | REV-25 | Render, manual | `result` shows sample data only. |
-| TRS-1 | Manual | |
+| TRS-1 | Unit test, manual | `AppModel.trashText` with every photo marked Delete in 0, 1 and 2 duplicate groups, also with a single-photo group marked Delete. The alert itself, with its two lines: manual. |
 | TRS-2 | Fake mover, manual | Only the marked photos reach the mover. The real `trashItem` and Put Back: manual, on a throwaway copy. |
 | TRS-3 | Fake mover | Replace the folder before the first move, and after it. Put a link to the same folder at its path. |
-| TRS-4 | Fake mover | Remove the Keep photo before the first move, and change it after it. Make the Keep photo a text file. |
+| TRS-4 | Fake mover | Remove the Keep photo before the first move, and change it after it. Make the Keep photo a text file. Mark every photo of a group Delete: all its photos move, while a group whose Keep photo is gone moves none. In the group with every photo marked Delete, a changed photo is skipped with the TRS-5 text, and the others still move. |
 | TRS-5 | Unit test, fake mover | `insideFolder()`; a changed photo, a text file with the identity that tripcull holds, and a folder part that became a symbolic link. |
 | TRS-6 | Fake mover | The mover throws an error for one photo. |
 | RPT-1 | Unit test, read the code | `work()` with `--report` options; `work()` stopped from its progress callback; the report writers in a cancelled task. The stderr line: read the code. |

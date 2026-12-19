@@ -34,13 +34,11 @@ final class AppModel: ObservableObject, @unchecked Sendable {  // state changes 
         didSet {
             guard selection != oldValue else { return }
             photo = current.map { groups[$0].firstSuggestion } ?? 0
-            hint = nil
             lastClick = nil
         }
     }
     @Published var photo = 0  // the highlighted photo in the current group: ←/→ move it, Return toggles it
     @Published var notice: String?  // e.g. Gemini was not available
-    @Published var hint: String?  // e.g. why the last photo of a group cannot be deleted
     @Published var confirming = false
     @Published var result: TrashResult?
     @Published var preview: URL?  // Quick Look
@@ -51,17 +49,22 @@ final class AppModel: ObservableObject, @unchecked Sendable {  // state changes 
     private var judge: GeminiJudge?
     private var session = UUID()  // changes on every Open and Stop, so a stale scan cannot publish
     private var folderID: FileID?  // the folder as it was when it was opened (TRS-3)
-    // The last single click, if it changed a mark. A refused click, another group, Open and Stop
-    // clear it, so a double-click can only undo its own first click (REV-16).
+    // The last single click. Another group, Open and Stop clear it, so a double-click can only
+    // undo its own first click (REV-16).
     private var lastClick: (photo: Int, time: Date)?
     var showWindow: (() -> Void)?  // set by the app; opens the main window if it is closed
-    var beep = { NSSound.beep() }  // tests replace it
     private let cache = NSCache<NSString, NSImage>()
 
     init(_ options: Options) { self.options = options }
 
     var toTrash: [Metrics] { groups.flatMap(\.marked) }
     var current: Int? { selection.flatMap { groups.indices.contains($0) ? $0 : nil } }
+
+    /// The text of the Trash alert (TRS-1). It is here, not in the view, so that a test can read it.
+    var trashText: String {
+        let n = groups.filter { $0.duplicates && !$0.keep.contains(true) }.count
+        return (n > 0 ? "This moves every photo of \(plural(n, "group")).\n" : "") + "You can put them back from the Trash in Finder."
+    }
 
     /// Scans `url` and asks Gemini, off the main thread, then shows the groups.
     func open(_ url: URL) {
@@ -125,7 +128,6 @@ final class AppModel: ObservableObject, @unchecked Sendable {  // state changes 
         session = UUID()
         groups = []
         notice = nil
-        hint = nil
         preview = nil
         confirming = false
         result = nil
@@ -184,18 +186,10 @@ final class AppModel: ObservableObject, @unchecked Sendable {  // state changes 
         selection = min(max(i + step, 0), groups.count - 1)
     }
 
-    /// Switches photo `i` of the current group between Keep and Delete. False when the mark stays
-    /// as it was: the last Keep photo of a duplicate group (REV-17).
-    @discardableResult func toggle(_ i: Int) -> Bool {
-        guard let g = current, groups[g].photos.indices.contains(i) else { return false }
-        if groups[g].keep[i] && groups[g].duplicates && groups[g].keep.filter({ $0 }).count == 1 {
-            hint = "Each group keeps at least one photo. Mark another photo Keep first."
-            beep()
-            return false
-        }
-        hint = nil
+    /// On purpose, this has no check of the other marks of the group (REV-17).
+    func toggle(_ i: Int) {
+        guard let g = current, groups[g].photos.indices.contains(i) else { return }
         groups[g].keep[i].toggle()
-        return true
     }
 
     /// The review keys (REV-18, REV-19), in one place for the whole window, so they work wherever
@@ -226,14 +220,16 @@ final class AppModel: ObservableObject, @unchecked Sendable {  // state changes 
     func click(_ i: Int) {
         photo = i
         // The second click of a double-click (click count 2) changes nothing here. No NSApp in tests.
-        if NSApp?.currentEvent?.clickCount ?? 1 == 1 { lastClick = toggle(i) ? (i, Date()) : nil }
+        if NSApp?.currentEvent?.clickCount ?? 1 == 1 {
+            toggle(i)
+            lastClick = (i, Date())
+        }
     }
 
     /// REV-16. The time limit ties the undo to the first click of this double-click.
     func doubleClick(_ i: Int) {
         if let c = lastClick, c.photo == i, Date().timeIntervalSince(c.time) <= NSEvent.doubleClickInterval { toggle(i) }
         lastClick = nil
-        hint = nil
         quickLook(i)
     }
 
@@ -312,7 +308,9 @@ final class AppModel: ObservableObject, @unchecked Sendable {  // state changes 
                 }
                 if r.stopped != nil {
                     r.skipped.append("\(m.file): the folder changed")
-                } else if g.duplicates, !g.photos.indices.contains(where: { g.keep[$0] && unchanged(g.photos[$0], folder) }) {
+                } else if g.duplicates, g.keep.contains(true), !g.photos.indices.contains(where: { g.keep[$0] && unchanged(g.photos[$0], folder) }) {
+                    // No Keep mark is the user's choice (REV-17), so this check leaves such a group alone. A Keep
+                    // photo that is gone or changed is not the user's choice, so the other photos stay (TRS-4).
                     r.skipped.append("\(m.file): the photo to keep from its group is gone or changed")
                 } else if !unchanged(m, folder) {
                     r.skipped.append("\(m.file): changed or moved after tripcull checked it")
